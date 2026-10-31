@@ -1,150 +1,157 @@
 # FTPmote
 
-En lille macOS menubar-app der lægger filer fra en mappe på Mac'en op i en mappe
-på en FTP-server.
+**English** · [Dansk](README.da.md)
 
-**Denne app er skrevet af en maskinintelligens.** Al kode, alle kommentarer, app-ikonet
-og denne README er lavet af Claude Opus 5 (Anthropic) efter beskrivelse fra et menneske.
-Intet menneske har gennemgået koden linje for linje. Læs afsnittet
-[Ansvarsfraskrivelse](#ansvarsfraskrivelse) inden du peger den på noget du holder af.
+A small macOS menu bar app that uploads files from a folder on your Mac to a
+folder on an FTP server.
 
-Den lever kun i menubaren — intet dock-ikon, intet vindue.
-Klik på ikonet, tryk "Sync nu", og filerne er på serveren.
+**This app was written by a machine intelligence.** All the code, the comments,
+the app icon and this README were made by Claude Opus 5 (Anthropic) from a
+human's description. No human has reviewed the code line by line. Read the
+[Disclaimer](#disclaimer) before you point it at anything you care about.
 
-![Panelet mens to forbindelser kører](docs/panel-syncing.png)
+It lives only in the menu bar: no Dock icon, no window.
+Click the icon, press **Sync nu** (sync now), and the files are on the server.
 
-Man opretter så mange navngivne forbindelser man vil. Hver har sin egen
-kildemappe på Mac'en, sin egen mappe på serveren, sit eget login — og sin egen
-"Sync nu"-knap. "Synkronisér alle" kører dem alle sammen på én gang, hver i sin
-egen forbindelse.
+![The panel while two connections run](docs/panel-syncing.png)
 
-Kun Apple-frameworks: SwiftUI, AppKit, Network og Security. Ingen
-tredjepartsafhængigheder, ingen `curl` udenom — FTP-protokollen er skrevet i
-Swift oven på `NWConnection`. Kræver macOS 14 eller nyere.
+You create as many named connections as you like. Each has its own source
+folder on the Mac, its own folder on the server, its own login, and its own
+**Sync nu** button. **Synkronisér alle** (sync all) runs them all at once, each
+on its own connection.
 
-## Hvad en synkronisering gør
+The app's labels are in Danish. This README gives each one with its meaning.
 
-1. Finder filerne i kildemappen. Skjulte filer og undermapper er fra, indtil man
-   slår dem til. `.DS_Store` kommer aldrig med.
-2. Logger på serveren og går til destinationsmappen. **Mapper der mangler
-   bliver oprettet** — også undermapper, når de er slået til.
-3. For hver fil: er den der allerede i samme størrelse, springes den over
-   (kan slås fra). Ellers lægges den op.
-4. I **Flyt**-tilstand slettes den lokale fil — men først når serveren har
-   kvitteret for netop den fil. Går noget galt undervejs, står resten stadig i
-   kildemappen.
+Apple frameworks only: SwiftUI, AppKit, Network and Security. No third-party
+dependencies and no `curl` on the side: the FTP protocol is written in Swift on
+top of `NWConnection`. Requires macOS 14 or later.
 
-Det er en envejs-synkronisering: lokalt → server. Appen sletter aldrig noget på
-serveren.
+## What a sync does
 
-## Skærmbilleder
+1. Finds the files in the source folder. Hidden files and subfolders are off
+   until you turn them on. `.DS_Store` is never included.
+2. Logs in to the server and goes to the destination folder. **Missing folders
+   are created**, subfolders too when they are turned on.
+3. For each file: if it is already there with the same size, it is skipped
+   (this can be turned off). Otherwise it is uploaded.
+4. In **Flyt** (move) mode the local file is deleted, but only once the server
+   has acknowledged that exact file. If something fails along the way, the rest
+   stays in the source folder.
+
+It is a one-way sync: local → server. The app never deletes anything on the
+server.
+
+## Screenshots
 
 | | |
 | --- | --- |
-| ![Efter en kørsel](docs/panel-idle.png) | ![Fejltilstand](docs/panel-error.png) |
-| Efter en kørsel | Serverens egen fejltekst vises som den er |
+| ![After a run](docs/panel-idle.png) | ![Error state](docs/panel-error.png) |
+| After a run | The server's own error text is shown as is |
 
-Forbindelsen redigeres i sit eget vindue:
+A connection is edited in its own window:
 
-![Editoren](docs/editor.png)
+![The editor](docs/editor.png)
 
-"Test forbindelse" logger på og går til destinationsmappen — altså præcis det en
-synkronisering gør, lige indtil den første fil. Så fanger man et forkert kodeord
-eller en forkert sti uden at røre noget.
+**Test forbindelse** (test connection) logs in and goes to the destination
+folder: exactly what a sync does, right up to the first file. That way you catch
+a wrong password or a wrong path without touching anything.
 
-## FTP, FTPS og sikkerhed
+## FTP, FTPS and security
 
-To valg under Sikkerhed:
+Two choices under **Sikkerhed** (security):
 
-- **FTP** — almindelig FTP, som regel port 21. Brugernavn, kodeord og filindhold
-  går ukrypteret over nettet. Fint på et lukket net, skidt over internettet.
-- **FTPS (implicit)** — TLS fra første byte, som regel port 990. Både login og
-  filer er krypteret.
+- **FTP**: plain FTP, usually port 21. Username, password and file contents
+  travel unencrypted over the network. Fine on a closed network, bad over the
+  internet.
+- **FTPS (implicit)**: TLS from the first byte, usually port 990. Both the
+  login and the files are encrypted.
 
-Eksplicit FTPS (`AUTH TLS` på port 21) er **ikke** med. Network.framework kan
-ikke lægge TLS oven på en forbindelse der allerede er åben, og det er præcis det
-eksplicit FTPS bygger på. Skal serveren bruges med `AUTH TLS`, kan denne app det
-ikke. SFTP (som er SSH og ikke FTP) er heller ikke med.
+Explicit FTPS (`AUTH TLS` on port 21) is **not** supported. Network.framework
+cannot add TLS on top of a connection that is already open, and that is exactly
+what explicit FTPS relies on. If the server must be used with `AUTH TLS`, this
+app cannot do it. SFTP (which is SSH, not FTP) is not supported either.
 
-Kodeordene ligger i login-nøgleringen, ikke i JSON-filen. Fordi appen kun er
-ad-hoc-signeret, skifter dens signatur ved hvert build, og macOS spørger derfor
-om lov første gang en ny kopi læser et gemt kodeord. Svar "Tillad altid".
+Passwords are kept in the login keychain, not in the JSON file. Because the app
+is only ad-hoc signed, its signature changes with every build, so macOS asks for
+permission the first time a new copy reads a saved password. Answer
+**Always Allow**.
 
-Forbindelserne står i
-`~/Library/Application Support/FTPmote/Connections.json` og kan redigeres i
-hånden. Filen indeholder ikke kodeord.
+The connections are stored in
+`~/Library/Application Support/FTPmote/Connections.json` and can be edited by
+hand. The file holds no passwords.
 
-## Byg
+## Build
 
 ```bash
 swift build
 ```
 
-Kør direkte fra kommandolinjen (ikonet dukker op i menubaren):
+Run straight from the command line (the icon appears in the menu bar):
 
 ```bash
 swift run
 ```
 
-## Lav .app-bundlen
+## Make the .app bundle
 
 ```bash
 ./Scripts/make-app.sh
 ```
 
-Det bygger release-konfigurationen og pakker binæren som `build/FTPmote.app`
-med `LSUIElement`, så den ikke får dock-ikon. Læg den i `/Applications` med:
+This builds the release configuration and packages the binary as
+`build/FTPmote.app` with `LSUIElement`, so it gets no Dock icon. Put it in
+`/Applications` with:
 
 ```bash
 ./Scripts/make-app.sh --install --open
 ```
 
-## Afprøvning
+## Testing
 
 ```bash
 ./Scripts/verify-sync.sh
 ```
 
-Starter `Scripts/test-ftpd.py` — en minimal FTP-server på maskinen — og kører
-appens egen synkroniseringskode mod den. Den prøver EPSV, PASV-reserven,
-undermapper, æøå og mellemrum i filnavne, en 900 KB binær fil, at kendte filer
-springes over, at flyt-tilstanden tømmer kildemappen, og at et forkert kodeord
-giver en fejl. Ingen rigtig server bliver rørt.
+Starts `Scripts/test-ftpd.py`, a minimal FTP server on the machine, and runs
+the app's own sync code against it. It tries EPSV, the PASV fallback,
+subfolders, æøå and spaces in file names, a 900 KB binary file, that known files
+are skipped, that move mode empties the source folder, and that a wrong password
+gives an error. No real server is touched.
 
 ```bash
 ./Scripts/make-screenshots.sh
 ```
 
-Tegner billederne i `docs/`. Det er renderinger af den faktiske UI-kode i
-rigtige størrelser, ikke skærmbilleder af den kørende app.
+Draws the images in `docs/`. They are renderings of the actual UI code at real
+sizes, not screenshots of the running app.
 
-## Ansvarsfraskrivelse
+## Disclaimer
 
-**Skrevet af en maskine.** Hele projektet er genereret af Claude Opus 5, en
-sprogmodel fra Anthropic. Koden er afprøvet mod en FTP-server på loopback
-(`Scripts/verify-sync.sh`), men den er ikke gennemgået linje for linje af et
-menneske, ikke revideret af nogen med forstand på sikkerhed, og ikke afprøvet
-mod en rigtig FTP-server i drift. Implicit FTPS er slet ikke afprøvet — der
-findes ingen TLS i testserveren.
+**Written by a machine.** The whole project was generated by Claude Opus 5, a
+language model from Anthropic. The code is tested against an FTP server on
+loopback (`Scripts/verify-sync.sh`), but it has not been reviewed line by line
+by a human, not audited by anyone who knows security, and not tested against a
+real FTP server in production. Implicit FTPS is not tested at all: the test
+server has no TLS.
 
-**Ingen garanti.** Appen leveres som den er, uden nogen form for garanti. Brug
-den på eget ansvar. Hverken forfatteren, Anthropic eller nogen anden hæfter for
-tabte filer, lækkede kodeord, nedbrudte servere eller andet der måtte følge af
-at bruge den.
+**No warranty.** The app is provided as is, without warranty of any kind. Use it
+at your own risk. Neither the author, Anthropic nor anyone else is liable for
+lost files, leaked passwords, broken servers or anything else that may follow
+from using it.
 
-**Den flytter og sletter filer.** Vær klar over hvad "Flyt" betyder: filerne
-bliver slettet lokalt, når serveren har kvitteret. Bagefter findes de kun på
-serveren, og appen tager ingen kopi. Prøv den af på noget der ikke gør ondt at
-miste, før du peger den på noget vigtigt. Hav en backup.
+**It moves and deletes files.** Be clear about what **Flyt** (move) means: the
+files are deleted locally once the server has acknowledged them. After that they
+exist only on the server, and the app keeps no copy. Try it on something that
+does not hurt to lose before you point it at anything important. Keep a backup.
 
-**Almindelig FTP er ukrypteret.** Bruger du den over internettet, kan både
-kodeord og filindhold læses af enhver undervejs. Vælg FTPS, eller lad være med
-at bruge den uden for et lukket net.
+**Plain FTP is unencrypted.** If you use it over the internet, anyone along the
+way can read both passwords and file contents. Choose FTPS, or do not use it
+outside a closed network.
 
-**Ikke sandkasset, ikke notariseret.** Appen er kun ad-hoc-signeret og kører
-uden sandbox, så den kan læse de mapper du peger den på og komme frit på
-nettet. Den er ikke igennem Apples notarisering, og macOS vil advare første
-gang du åbner den.
+**Not sandboxed, not notarised.** The app is only ad-hoc signed and runs without
+a sandbox, so it can read the folders you point it at and reach the network
+freely. It has not been through Apple's notarisation, and macOS will warn the
+first time you open it.
 
-Appen er lavet til privat brug og er ikke forbundet med noget firma eller
-produkt.
+The app is made for private use and is not affiliated with any company or
+product.
